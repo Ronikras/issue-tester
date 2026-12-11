@@ -44,7 +44,7 @@ src/
   gateways/github/           GitHub gateway: interface, Octokit, mock (NFR1, NFR4)
   gateways/llm/              LLM gateway: interface, OpenRouter, mock, cost ledger (NFR2, NFR6, NFR7)
   scenario/                  base class of scenarios (Strategy + Template Method)
-  store/                     one JSON file per run, secrets redacted (NFR2, NFR3)
+  store/                     one JSON file per run (NFR3)
   testing/                   builders for unit tests, not part of the build
 ```
 

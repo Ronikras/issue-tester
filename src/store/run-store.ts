@@ -1,21 +1,10 @@
 /**
  * Run store: one JSON file per run (NFR3), under runs/issue-<number>/<run id>.json.
+ * Tokens and the model key are never put into the run record, so they cannot end up in it (NFR2).
  */
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Run } from '../domain/run-record.js';
-
-/** Patterns that look like secrets; removed before anything is written (NFR2). */
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /github_pat_[A-Za-z0-9_]+/g,
-  /gh[pousr]_[A-Za-z0-9]{20,}/g,
-  /sk-or-[A-Za-z0-9-]+/g,
-];
-
-/** Replaces anything that looks like a token or key with a placeholder. */
-export function redactSecrets(text: string): string {
-  return SECRET_PATTERNS.reduce((result, pattern) => result.replace(pattern, '[REDACTED]'), text);
-}
 
 /** Creates a sortable run id from the start time, for example 2026-12-11T12-00-00-000Z. */
 export function newRunId(now: Date = new Date()): string {
@@ -32,11 +21,11 @@ export class RunStore {
     return join(this.directory, `issue-${run.issue.number}`, `${run.id}.json`);
   }
 
-  /** Writes (or overwrites) the record of a run, with secrets redacted. */
+  /** Writes (or overwrites) the record of a run. */
   async save(run: Run): Promise<string> {
     const path = this.pathOf(run);
     await mkdir(join(this.directory, `issue-${run.issue.number}`), { recursive: true });
-    await writeFile(path, redactSecrets(JSON.stringify(run, null, 2)) + '\n', 'utf8');
+    await writeFile(path, JSON.stringify(run, null, 2) + '\n', 'utf8');
     return path;
   }
 

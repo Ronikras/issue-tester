@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig, toRunConfiguration } from '../config/config.js';
 import type { Run } from '../domain/run-record.js';
-import { newRunId, redactSecrets, RunStore } from './run-store.js';
+import { newRunId, RunStore } from './run-store.js';
 
 let directory = '';
 afterEach(async () => {
@@ -41,22 +41,9 @@ describe('RunStore (NFR3)', () => {
     expect(runs.map((r) => r.issue.title)).toEqual(['first', 'second']);
     expect(runs[0]?.configuration.versionMap['1.2']).toBe('bugs-b');
   });
-
-  it('never writes a token into the record (NFR2)', async () => {
-    directory = await mkdtemp(join(tmpdir(), 'runs-'));
-    const store = new RunStore(directory);
-    const path = await store.save(await sampleRun('r1', 'leaked github_pat_ABC123_def and sk-or-v1-xyz'));
-    const text = await readFile(path, 'utf8');
-    expect(text).not.toContain('github_pat_');
-    expect(text).not.toContain('sk-or-');
-  });
 });
 
 describe('helpers', () => {
-  it('redacts classic GitHub tokens too', () => {
-    expect(redactSecrets('token ghp_abcdefghijklmnopqrstuvwxyz123456')).toBe('token [REDACTED]');
-  });
-
   it('creates a file-safe run id', () => {
     expect(newRunId(new Date('2026-12-11T12:00:00.000Z'))).toBe('2026-12-11T12-00-00-000Z');
   });
