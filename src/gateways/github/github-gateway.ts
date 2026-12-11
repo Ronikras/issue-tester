@@ -49,7 +49,7 @@ export const STATUS_LABELS: readonly StatusLabel[] = [
   'retest-inconclusive',
 ];
 
-/** Allowed GitHub operations. Implemented by the real (Octokit), dry-run and mock gateways. */
+/** Allowed GitHub operations. Implemented by the real (Octokit) and the mock gateway. */
 export interface GitHubGateway {
   /** Reads an issue of the application repository. */
   getIssue(issueNumber: number): Promise<IssueData>;

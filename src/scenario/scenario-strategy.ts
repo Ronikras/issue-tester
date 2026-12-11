@@ -53,6 +53,14 @@ export abstract class ScenarioStrategy {
   /** Scenario steps; must set the outcome through {@link ScenarioStrategy.finishWith}. */
   protected abstract execute(run: Run): Promise<void>;
 
+  /**
+   * True when the run may write to GitHub. In evaluation mode nothing is written: no comment,
+   * no label and no pull request; the report stays only in the run record (FR12).
+   */
+  protected get writesToGitHub(): boolean {
+    return this.context.mode === 'normal';
+  }
+
   /** Sets the outcome and its status label on the run record. */
   protected finishWith(run: Run, outcome: Outcome): void {
     run.outcome = outcome;

@@ -41,7 +41,7 @@ src/
   config/                    configuration file and secrets from the environment
   domain/run-record.ts       data model of the run record (thesis Figure 4)
   evaluator/                 decision rules of Table 7 and the rerun policy (FR7, FR8)
-  gateways/github/           GitHub gateway: interface, Octokit, dry-run, mock (NFR1, NFR4)
+  gateways/github/           GitHub gateway: interface, Octokit, mock (NFR1, NFR4)
   gateways/llm/              LLM gateway: interface, OpenRouter, mock, cost ledger (NFR2, NFR6, NFR7)
   scenario/                  base class of scenarios (Strategy + Template Method)
   store/                     one JSON file per run, secrets redacted (NFR2, NFR3)
@@ -56,7 +56,7 @@ src/
 | Dependency injection | `ScenarioContext` | real or mock gateways chosen at start, scenario code unchanged (NFR4) |
 | Strategy | `ScenarioStrategy` subclasses | one strategy per scenario; UC2 and UC3 are added without changing UC1 |
 | Template Method | `ScenarioStrategy.run()` | fixed skeleton of every run: record, limits, saving |
-| Decorator | `DryRunGitHubGateway`, `MeteredLlmGateway` | evaluation mode without writes; token and cost accounting on every call |
+| Decorator | `MeteredLlmGateway` | token and cost accounting on every LLM call |
 
 ## Development
 
