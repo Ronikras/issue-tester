@@ -5,35 +5,28 @@
  * The limits and model settings stay fixed for the whole evaluation.
  */
 import { readFile } from 'node:fs/promises';
-import { z } from 'zod';
 import type { RunConfiguration } from '../domain/run-record.js';
 
-const repoName = z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/repo"');
-
-/** Schema of issue-tester.config.json. */
-export const configSchema = z.object({
-  appRepository: repoName,
-  testRepository: repoName,
-  appRepositoryUrl: z.string().url(),
-  versionMap: z.record(z.string(), z.string().min(1)),
-  defaultFixedVersion: z.string(),
-  model: z.object({
-    name: z.string().min(1),
-    temperature: z.number().min(0).max(2),
-    provider: z.string().nullable(),
-  }),
-  limits: z.object({
-    maxRepairs: z.number().int().min(0),
-    maxReruns: z.number().int().min(0),
-    timeLimitSeconds: z.number().positive(),
-    costLimitUsd: z.number().positive(),
-    commentLimit: z.number().int().min(0),
-  }),
-  runsDirectory: z.string().min(1),
-});
-
-/** Validated configuration. */
-export type Config = z.infer<typeof configSchema>;
+/** Contents of issue-tester.config.json. */
+export interface Config {
+  /** Application repository as "owner/repo". */
+  appRepository: string;
+  /** Test repository as "owner/repo". */
+  testRepository: string;
+  appRepositoryUrl: string;
+  /** Version label (for example "1.3") to branch name (for example "bugs-mix"). */
+  versionMap: Record<string, string>;
+  defaultFixedVersion: string;
+  model: { name: string; temperature: number; provider: string | null };
+  limits: {
+    maxRepairs: number;
+    maxReruns: number;
+    timeLimitSeconds: number;
+    costLimitUsd: number;
+    commentLimit: number;
+  };
+  runsDirectory: string;
+}
 
 /** Secrets read from the environment. */
 export interface Secrets {
@@ -42,10 +35,9 @@ export interface Secrets {
   openRouterKey: string;
 }
 
-/** Reads and validates the configuration file. */
+/** Reads the configuration file and checks that the default fixed version is mapped to a branch. */
 export async function loadConfig(path: string): Promise<Config> {
-  const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
-  const config = configSchema.parse(raw);
+  const config = JSON.parse(await readFile(path, 'utf8')) as Config;
   if (config.versionMap[config.defaultFixedVersion] === undefined) {
     throw new Error(`defaultFixedVersion ${config.defaultFixedVersion} is not in versionMap`);
   }
