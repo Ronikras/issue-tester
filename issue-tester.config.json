@@ -1,0 +1,27 @@
+{
+  "appRepository": "Ronikras/demo-shop",
+  "testRepository": "Ronikras/demo-shop-tests",
+  "appRepositoryUrl": "https://github.com/Ronikras/demo-shop.git",
+  "versionMap": {
+    "1.1": "bugs-a",
+    "1.2": "bugs-b",
+    "1.3": "bugs-mix",
+    "1.4": "bugs-all",
+    "1.5": "bugs-tuning",
+    "2.0": "main"
+  },
+  "defaultFixedVersion": "2.0",
+  "model": {
+    "name": "openai/gpt-6-sol",
+    "temperature": 0,
+    "provider": null
+  },
+  "limits": {
+    "maxRepairs": 3,
+    "maxReruns": 2,
+    "timeLimitSeconds": 1800,
+    "costLimitUsd": 1.5,
+    "commentLimit": 2
+  },
+  "runsDirectory": "runs"
+}
