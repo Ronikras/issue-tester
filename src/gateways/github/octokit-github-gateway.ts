@@ -2,9 +2,8 @@
  * Real GitHub gateway built on Octokit (GitHub REST API).
  *
  * It uses two fine-grained tokens, one per repository (Architecture, Security and permissions).
- * Besides offering only allowed methods, every HTTP request is checked against an allow-list of
- * routes and repositories before it is sent, so even a programming error cannot close an issue,
- * merge a pull request or touch another repository (NFR1).
+ * The class offers only the allowed operations; what the tokens themselves cannot do is limited
+ * by their permissions on GitHub (NFR1).
  */
 import { Octokit } from '@octokit/rest';
 import type { StatusLabel } from '../../domain/run-record.js';
@@ -30,48 +29,6 @@ export interface OctokitGatewayOptions {
   testToken: string;
 }
 
-/** Routes the application-repository client may call. */
-export const APP_ROUTES: ReadonlySet<string> = new Set([
-  'GET /repos/{owner}/{repo}/issues/{issue_number}',
-  'GET /repos/{owner}/{repo}/issues/{issue_number}/comments',
-  'POST /repos/{owner}/{repo}/issues/{issue_number}/comments',
-  'POST /repos/{owner}/{repo}/issues/{issue_number}/labels',
-  'DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}',
-]);
-
-/** Routes the test-repository client may call. */
-export const TEST_ROUTES: ReadonlySet<string> = new Set([
-  'GET /repos/{owner}/{repo}',
-  'GET /repos/{owner}/{repo}/git/ref/{ref}',
-  'POST /repos/{owner}/{repo}/git/refs',
-  'PUT /repos/{owner}/{repo}/contents/{path}',
-  'POST /repos/{owner}/{repo}/pulls',
-]);
-
-/** Error thrown when code tries to send a request outside the allow-list. */
-export class ForbiddenOperationError extends Error {
-  override readonly name = 'ForbiddenOperationError';
-}
-
-/** Throws unless the request uses an allowed route on the expected repository. */
-export function assertAllowed(
-  options: { method?: string; url?: string; owner?: unknown; repo?: unknown },
-  routes: ReadonlySet<string>,
-  target: RepoRef,
-): void {
-  const route = `${options.method ?? 'GET'} ${options.url ?? ''}`;
-  const sameRepo = options.owner === target.owner && options.repo === target.repo;
-  if (!routes.has(route) || !sameRepo) {
-    throw new ForbiddenOperationError(`GitHub operation not allowed: ${route} on ${String(options.owner)}/${String(options.repo)}`);
-  }
-}
-
-function guardedClient(token: string, routes: ReadonlySet<string>, target: RepoRef): Octokit {
-  const client = new Octokit({ auth: token, userAgent: 'issue-tester' });
-  client.hook.before('request', (options) => assertAllowed(options, routes, target));
-  return client;
-}
-
 /** GitHub gateway that talks to the real GitHub API. */
 export class OctokitGitHubGateway implements GitHubGateway {
   private readonly app: Octokit;
@@ -79,8 +36,8 @@ export class OctokitGitHubGateway implements GitHubGateway {
 
   /** @param options repositories and their tokens */
   constructor(private readonly options: OctokitGatewayOptions) {
-    this.app = guardedClient(options.appToken, APP_ROUTES, options.appRepo);
-    this.tests = guardedClient(options.testToken, TEST_ROUTES, options.testRepo);
+    this.app = new Octokit({ auth: options.appToken, userAgent: 'issue-tester' });
+    this.tests = new Octokit({ auth: options.testToken, userAgent: 'issue-tester' });
   }
 
   /** @inheritdoc */

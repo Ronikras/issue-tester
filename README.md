@@ -41,7 +41,7 @@ src/
   config/                    configuration file and secrets from the environment
   domain/run-record.ts       data model of the run record (thesis Figure 4)
   evaluator/                 decision rules of Table 7 and the rerun policy (FR7, FR8)
-  gateways/github/           GitHub gateway: interface, Octokit with allow-list, dry-run, mock (NFR1, NFR4)
+  gateways/github/           GitHub gateway: interface, Octokit, dry-run, mock (NFR1, NFR4)
   gateways/llm/              LLM gateway: interface, OpenRouter, mock, cost ledger (NFR2, NFR6, NFR7)
   scenario/                  base class of scenarios (Strategy + Template Method)
   store/                     one JSON file per run, secrets redacted (NFR2, NFR3)
@@ -70,7 +70,7 @@ Unit tests use the mock gateways and make no network calls (NFR4).
 ## Security
 
 - Two fine-grained tokens, one per repository; no token can change the product code.
-- Every GitHub request is checked against an allow-list of routes and repositories before it is sent,
-  so the system cannot close an issue or merge a pull request even through a programming error.
+- The GitHub gateway offers only the allowed operations: read an issue and its comments, post a
+  comment, set a status label, open a pull request in the test repository.
 - The `main` branch of the test repository is protected and needs an approving review.
 - Tokens and keys are never written to the repository, the run record or comments.
