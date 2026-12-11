@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+
+# Secrets: tokens and the model key live only in the environment (NFR2).
+.env
+.env.*
+!.env.example
+
+# Run records, traces and temporary test directories stay on the local machine.
+runs/
+test-results/
+playwright-report/
