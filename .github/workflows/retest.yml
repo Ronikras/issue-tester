@@ -1,0 +1,25 @@
+name: Retest issue
+
+on:
+  workflow_dispatch:          # started by a person with a button
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+
+permissions:
+  contents: read              # read only
+
+jobs:
+  retest:
+    runs-on: ubuntu-latest    # clean temporary Linux machine
+    steps:
+      - uses: actions/checkout@v5        # download our code
+      - uses: actions/setup-python@v6    # install Python
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python main.py "$ISSUE"     # start our program
+        env:
+          ISSUE: ${{ inputs.issue }}
+          GITHUB_TOKEN: ${{ github.token }}
