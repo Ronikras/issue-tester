@@ -1,5 +1,7 @@
 """Settings of the target application. Another application needs another file."""
 
+from pathlib import Path
+
 # Where the target application and its issues are on GitHub
 APP_REPOSITORY = "Ronikras/demo-shop"
 
@@ -18,3 +20,6 @@ APP_PORT = 3000
 APP_URL = f"http://localhost:{APP_PORT}"
 APP_ENVIRONMENT = "ENABLE_TEST_RESET=1"
 START_TIMEOUT_SECONDS = 60
+
+# Where the Playwright tests are: the folder next to this project
+TESTS_FOLDER = Path(__file__).parents[2] / "demo-shop-tests"
