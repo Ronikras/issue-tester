@@ -6,6 +6,9 @@ on:
       issue:
         description: Issue number
         required: true
+      fixed:
+        description: Version with the fix, e.g. 1.2
+        required: true
 
 permissions:
   contents: read              # read only
@@ -19,7 +22,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python main.py "$ISSUE"     # start our program
+      - run: python main.py "$ISSUE" --fixed "$FIXED"   # start our program
         env:
           ISSUE: ${{ inputs.issue }}
+          FIXED: ${{ inputs.fixed }}
           GITHUB_TOKEN: ${{ github.token }}

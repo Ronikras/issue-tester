@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 import requests
 
+from issue_tester.config import APP_REPOSITORY
+
 API_URL = "https://api.github.com"
-APP_REPOSITORY = "Ronikras/demo-shop"
 
 
 class GitHubError(Exception):
