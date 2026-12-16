@@ -9,6 +9,9 @@ on:
       fixed:
         description: Version with the fix, e.g. 1.2
         required: true
+      test:
+        description: Test file, e.g. tests/a.spec.ts
+        required: true
 
 permissions:
   contents: read              # read only
@@ -17,13 +20,33 @@ jobs:
   retest:
     runs-on: ubuntu-latest    # clean temporary Linux machine
     steps:
-      - uses: actions/checkout@v5        # download our code
-      - uses: actions/setup-python@v6    # install Python
+      # Download both repositories next to each other
+      - uses: actions/checkout@v5
+        with:
+          path: issue-tester
+      - uses: actions/checkout@v5
+        with:
+          repository: Ronikras/demo-shop-tests
+          path: demo-shop-tests
+
+      # Prepare our program
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python main.py "$ISSUE" --fixed "$FIXED"   # start our program
+        working-directory: issue-tester
+
+      # Prepare Playwright and its browser
+      - run: npm ci
+        working-directory: demo-shop-tests
+      - run: npx playwright install --with-deps chromium
+        working-directory: demo-shop-tests
+
+      # Start our program
+      - run: python main.py "$ISSUE" --fixed "$FIXED" --test "$TEST"
+        working-directory: issue-tester
         env:
           ISSUE: ${{ inputs.issue }}
           FIXED: ${{ inputs.fixed }}
+          TEST: ${{ inputs.test }}
           GITHUB_TOKEN: ${{ github.token }}
