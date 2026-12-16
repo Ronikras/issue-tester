@@ -23,3 +23,6 @@ START_TIMEOUT_SECONDS = 60
 
 # Where the Playwright tests are: the folder next to this project
 TESTS_FOLDER = Path(__file__).parents[2] / "demo-shop-tests"
+
+# How many times the test runs on one version, to find flaky tests
+RUNS_PER_VERSION = 3

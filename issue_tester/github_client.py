@@ -8,6 +8,7 @@ import requests
 from issue_tester.config import APP_REPOSITORY
 
 API_URL = "https://api.github.com"
+VERSIONS_HEADING = "### Affected versions"  # comes from the issue form
 
 
 class GitHubError(Exception):
@@ -22,6 +23,7 @@ class Issue:
     title: str
     labels: list[str]
     body: str
+    affected_versions: list[str]
 
 
 def get_issue(number: int) -> Issue:
@@ -42,12 +44,25 @@ def get_issue(number: int) -> Issue:
     if "pull_request" in data:
         raise GitHubError(f"#{number} is a pull request, not an issue.")
 
+    body = data["body"] or ""
     return Issue(
         number=data["number"],
         title=data["title"],
         labels=[label["name"] for label in data["labels"]],
-        body=data["body"] or "",
+        body=body,
+        affected_versions=_read_affected_versions(body),
     )
+
+
+def _read_affected_versions(body: str) -> list[str]:
+    """Read the versions from their section, e.g. "1.1, 1.4"."""
+    parts = body.split(VERSIONS_HEADING)
+    if len(parts) == 1:  # the issue has no such section
+        return []
+    section = parts[1].split("###")[0].strip()
+    if section in ("", "_No response_"):
+        return []
+    return [version.strip() for version in section.split(",")]
 
 
 def _headers() -> dict[str, str]:
