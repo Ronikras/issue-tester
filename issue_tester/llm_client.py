@@ -1,0 +1,71 @@
+"""Communication with the language model through OpenRouter."""
+
+import json
+import os
+from dataclasses import dataclass
+
+import requests
+
+from issue_tester.config import MODEL
+
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
+ANSWER_TIMEOUT_SECONDS = 120
+
+
+class LlmError(Exception):
+    """The model did not give a usable answer."""
+
+
+@dataclass
+class LlmAnswer:
+    """The answer of the model and what it cost."""
+
+    data: dict
+    tokens: int
+    cost: float  # in US dollars
+
+
+def ask(instructions: str, text: str, schema: dict) -> LlmAnswer:
+    """Ask the model one question and get an answer in the form of the schema."""
+    request = {
+        "model": MODEL,
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": text},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "answer", "strict": True, "schema": schema},
+        },
+        # only use providers that can follow the schema
+        "provider": {"require_parameters": True},
+    }
+    response = _send(request)
+    try:
+        content = response["choices"][0]["message"]["content"]
+        return LlmAnswer(
+            data=json.loads(content),
+            tokens=response["usage"]["total_tokens"],
+            cost=response["usage"]["cost"],
+        )
+    except (KeyError, TypeError, json.JSONDecodeError) as error:
+        raise LlmError("The model answered in an unexpected form.") from error
+
+
+def _send(request: dict) -> dict:
+    """Send the request to OpenRouter and return its response."""
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise LlmError("OPENROUTER_API_KEY is not set.")
+    try:
+        response = requests.post(
+            API_URL,
+            headers={"Authorization": f"Bearer {key}"},
+            json=request,
+            timeout=ANSWER_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as error:
+        raise LlmError("Cannot connect to OpenRouter.") from error
+    if not response.ok:
+        raise LlmError(f"OpenRouter error {response.status_code}: {response.text}")
+    return response.json()

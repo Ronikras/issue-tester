@@ -26,3 +26,6 @@ TESTS_FOLDER = Path(__file__).parents[2] / "demo-shop-tests"
 
 # How many times the test runs on one version, to find flaky tests
 RUNS_PER_VERSION = 3
+
+# The language model, by its name on OpenRouter
+MODEL = "openai/gpt-6-luna"
