@@ -25,6 +25,15 @@ class LlmAnswer:
     cost: float  # in US dollars
 
 
+@dataclass
+class ChatAnswer:
+    """One message of the agent and what it cost."""
+
+    message: dict
+    tokens: int
+    cost: float  # in US dollars
+
+
 def ask(instructions: str, text: str, schema: dict) -> LlmAnswer:
     """Ask the model one question and get an answer in the form of the schema."""
     request = {
@@ -49,6 +58,25 @@ def ask(instructions: str, text: str, schema: dict) -> LlmAnswer:
             cost=response["usage"]["cost"],
         )
     except (KeyError, TypeError, json.JSONDecodeError) as error:
+        raise LlmError("The model answered in an unexpected form.") from error
+
+
+def chat(messages: list[dict], tools: list[dict]) -> ChatAnswer:
+    """Continue a conversation in which the model can use tools."""
+    request = {
+        "model": MODEL,
+        "messages": messages,
+        "tools": tools,
+        "provider": {"require_parameters": True},
+    }
+    response = _send(request)
+    try:
+        return ChatAnswer(
+            message=response["choices"][0]["message"],
+            tokens=response["usage"]["total_tokens"],
+            cost=response["usage"]["cost"],
+        )
+    except (KeyError, TypeError) as error:
         raise LlmError("The model answered in an unexpected form.") from error
 
 

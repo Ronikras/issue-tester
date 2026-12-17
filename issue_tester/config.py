@@ -1,4 +1,4 @@
-"""Settings of the target application. Another application needs another file."""
+"""Settings. To test another application, change this file."""
 
 from pathlib import Path
 
@@ -20,12 +20,18 @@ APP_PORT = 3000
 APP_URL = f"http://localhost:{APP_PORT}"
 APP_ENVIRONMENT = "ENABLE_TEST_RESET=1"
 START_TIMEOUT_SECONDS = 60
+RESET_PATH = "/api/test/reset"  # puts the data back before every test
 
 # Where the Playwright tests are: the folder next to this project
 TESTS_FOLDER = Path(__file__).parents[2] / "demo-shop-tests"
+GENERATED_TESTS = "tests/generated"
 
 # How many times the test runs on one version, to find flaky tests
 RUNS_PER_VERSION = 3
 
 # The language model, by its name on OpenRouter
 MODEL = "openai/gpt-6-luna"
+
+# Limits of the agent for one issue
+MAX_ACTIONS = 40
+MAX_COST = 0.10  # in US dollars

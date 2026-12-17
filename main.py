@@ -1,4 +1,4 @@
-"""Start of the program: python main.py <issue> --fixed <version> --test <file>
+"""Start of the program: python main.py <issue> --fixed <version>
 
 To see only the plan of the analyst: python main.py <issue> --analyse
 """
@@ -9,12 +9,15 @@ import sys
 from dotenv import load_dotenv
 
 from issue_tester.analyst import Plan, analyse
-from issue_tester.config import RUNS_PER_VERSION
+from issue_tester.config import RUNS_PER_VERSION, TESTS_FOLDER
+from issue_tester.generator import GeneratorError, generate_test
 from issue_tester.github_client import GitHubError, Issue, get_issue
 from issue_tester.llm_client import LlmError
 from issue_tester.playwright_runner import PlaywrightError, Status, run_test
 from issue_tester.shop import ShopError, running_shop
 from issue_tester.verdict import Verdict, decide, is_reproduced
+
+ERRORS = (GitHubError, LlmError, ShopError, GeneratorError, PlaywrightError)
 
 
 def main() -> int:
@@ -28,11 +31,15 @@ def main() -> int:
         if problem:
             print(f"Stopped: issue #{issue.number} {problem}.")
             return 1
-        if arguments.analyse:
-            print_plan(analyse(issue))
+        if not arguments.test:
+            plan = analyse(issue)
+            print_plan(plan)
+            if not arguments.analyse:
+                test = generate_test(issue, plan, arguments.fixed)
+                print((TESTS_FOLDER / test).read_text(encoding="utf-8"))
             return 0
         verdict = retest(issue.affected_versions, arguments.fixed, arguments.test)
-    except (GitHubError, LlmError, ShopError, PlaywrightError) as error:
+    except ERRORS as error:
         print(f"Stopped: {error}")
         return 1
     print(f"Verdict: {verdict.value}")
@@ -45,10 +52,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("issue", type=int, help="number of the GitHub issue")
     parser.add_argument("--analyse", action="store_true", help="only show the plan")
     parser.add_argument("--fixed", help="version with the fix, e.g. 1.2")
-    parser.add_argument("--test", help="test file, e.g. tests/a.spec.ts")
+    parser.add_argument("--test", help="use this test instead of writing one")
     arguments = parser.parse_args()
-    if not arguments.analyse and not (arguments.fixed and arguments.test):
-        parser.error("--fixed and --test are needed, unless you use --analyse")
+    if not arguments.analyse and not arguments.fixed:
+        parser.error("--fixed is needed, unless you use --analyse")
     return arguments
 
 
@@ -64,10 +71,7 @@ def find_problem(issue: Issue) -> str:
 def print_plan(plan: Plan) -> None:
     """Print the plan of the analyst in a readable form."""
     print(f"Missing: {', '.join(plan.missing) or 'nothing'}")
-    print("Steps:")
-    for number, step in enumerate(plan.steps, start=1):
-        print(f"  {number}. {step}")
-    print(f"Expected result: {plan.expected_result}")
+    print(plan.as_text())
     print(f"Tokens: {plan.tokens}, cost: ${plan.cost:.5f}")
 
 

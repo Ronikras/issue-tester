@@ -52,6 +52,14 @@ class Plan:
     tokens: int
     cost: float
 
+    def as_text(self) -> str:
+        """Write the steps and the expected result for a reader or the agent."""
+        lines = ["Steps:"]
+        for number, step in enumerate(self.steps, start=1):
+            lines.append(f"  {number}. {step}")
+        lines.append(f"Expected result: {self.expected_result}")
+        return "\n".join(lines)
+
 
 def analyse(issue: Issue) -> Plan:
     """Ask the model to read the issue and prepare the plan."""
