@@ -111,6 +111,7 @@ def _check_test(
     record: RunRecord,
 ) -> tuple[str, str]:
     """Run the test on the versions, decide and offer the test in a pull request."""
+    record.test_file = test_file
     results = check_versions(issue.affected_versions, fixed_version, test_file)
     record.add_results(results)
     verdict = decide_verdict(results)

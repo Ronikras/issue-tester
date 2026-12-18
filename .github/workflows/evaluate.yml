@@ -1,0 +1,88 @@
+name: Evaluate
+
+# The pilot evaluation: every evaluation issue is retested three times by the
+# agent in the evaluation mode. Nothing is written to the issues; the result of
+# each run is its run record. Started by a person with a button.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read              # read only
+
+jobs:
+  retest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # one failed run does not stop the others
+      max-parallel: 20
+      matrix:
+        repeat: [1, 2, 3]
+        target:               # issue and the version with the fix
+          - { issue: 21, fixed: "1.2" }
+          - { issue: 22, fixed: "1.2" }
+          - { issue: 23, fixed: "1.1" }
+          - { issue: 25, fixed: "1.2" }
+          - { issue: 26, fixed: "1.2" }
+          - { issue: 29, fixed: "1.1" }
+          - { issue: 30, fixed: "1.2" }
+          - { issue: 31, fixed: "1.1" }
+          - { issue: 32, fixed: "1.1" }
+          - { issue: 34, fixed: "1.1" }
+          - { issue: 35, fixed: "1.2" }
+          - { issue: 36, fixed: "1.1" }
+          - { issue: 37, fixed: "1.2" }
+          - { issue: 38, fixed: "1.2" }
+          - { issue: 39, fixed: "1.2" }
+          - { issue: 40, fixed: "1.2" }
+          - { issue: 41, fixed: "1.1" }
+          - { issue: 42, fixed: "1.1" }
+          - { issue: 43, fixed: "1.1" }
+          - { issue: 44, fixed: "1.1" }
+    name: issue ${{ matrix.target.issue }}, run ${{ matrix.repeat }}
+    steps:
+      # The same preparation as in retest.yml
+      - uses: actions/checkout@v5
+        with:
+          path: issue-tester
+      - uses: actions/checkout@v5
+        with:
+          repository: Ronikras/demo-shop-tests
+          path: demo-shop-tests
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+        working-directory: issue-tester
+      - run: python -m playwright install --with-deps chromium
+        working-directory: issue-tester
+      - run: npm ci
+        working-directory: demo-shop-tests
+      - run: npx playwright install --with-deps chromium
+        working-directory: demo-shop-tests
+
+      # One retest in the evaluation mode; it needs no token that can write
+      - run: python main.py "$ISSUE" --fixed "$FIXED" --evaluation
+        working-directory: issue-tester
+        env:
+          ISSUE: ${{ matrix.target.issue }}
+          FIXED: ${{ matrix.target.fixed }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: record-issue-${{ matrix.target.issue }}-run-${{ matrix.repeat }}
+          path: issue-tester/runs/
+          if-no-files-found: ignore
+
+  # Put all 60 run records into one archive to download
+  collect:
+    needs: retest
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: all-run-records
+          pattern: record-*

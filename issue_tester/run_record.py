@@ -28,8 +28,9 @@ class RunRecord:
     model: str = MODEL
     started: str = field(default_factory=_now)
     duration_seconds: float = 0.0
+    test_file: str = ""  # the test that ran on the versions
     plan: dict = field(default_factory=dict)
-    test: dict = field(default_factory=dict)
+    test: dict = field(default_factory=dict)  # only if the agent wrote the test
     results: list[dict] = field(default_factory=list)
     verdict: str = ""
     pull_request: str = ""
