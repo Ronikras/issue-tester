@@ -31,14 +31,15 @@ def main() -> int:
         if problem:
             print(f"Stopped: issue #{issue.number} {problem}.")
             return 1
-        if not arguments.test:
+        test = arguments.test
+        if not test:
             plan = analyse(issue)
             print_plan(plan)
-            if not arguments.analyse:
-                test = generate_test(issue, plan, arguments.fixed)
-                print((TESTS_FOLDER / test).read_text(encoding="utf-8"))
-            return 0
-        verdict = retest(issue.affected_versions, arguments.fixed, arguments.test)
+            if arguments.analyse:
+                return 0
+            test = generate_test(issue, plan, arguments.fixed)
+            print((TESTS_FOLDER / test).read_text(encoding="utf-8"))
+        verdict = retest(issue.affected_versions, arguments.fixed, test)
     except ERRORS as error:
         print(f"Stopped: {error}")
         return 1
@@ -101,6 +102,8 @@ def run_on_version(
             if stop_after_pass and result.status is Status.PASSED:
                 break
     print(f"  {version}  {', '.join(status.value for status in runs)}")
+    if result.message:
+        print(f"       {result.message}")
     return runs
 
 

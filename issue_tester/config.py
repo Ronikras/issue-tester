@@ -35,3 +35,7 @@ MODEL = "openai/gpt-6-luna"
 # Limits of the agent for one issue
 MAX_ACTIONS = 40
 MAX_COST = 0.10  # in US dollars
+MAX_REPAIRS = 3
+
+# Names of the keys that only our program may see
+SECRETS = ("OPENROUTER_API_KEY", "GITHUB_TOKEN")

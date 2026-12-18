@@ -1,12 +1,13 @@
 """Running one Playwright test and understanding its result."""
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
 from enum import Enum
 
-from issue_tester.config import TESTS_FOLDER
+from issue_tester.config import SECRETS, TESTS_FOLDER
 
 TEST_TIMEOUT_SECONDS = 120
 
@@ -32,10 +33,11 @@ class Status(Enum):
 
 @dataclass
 class RunResult:
-    """The result of one run; the message is empty when the test passed."""
+    """The result of one run; both texts are empty when the test passed."""
 
     status: Status
-    message: str = ""
+    message: str = ""  # one line for a person
+    details: str = ""  # everything Playwright wrote, for the agent
 
 
 def run_test(test_file: str) -> RunResult:
@@ -47,6 +49,11 @@ def run_test(test_file: str) -> RunResult:
 
 def _run_playwright(test_file: str) -> dict:
     """Run Playwright in the folder with the tests and return its report."""
+    # the code of the test was written by a model, so it must not see our keys
+    environment = {}
+    for name, value in os.environ.items():
+        if name not in SECRETS:
+            environment[name] = value
     command = [
         "npx", "--no", "playwright", "test", test_file,
         "--retries=0",
@@ -56,6 +63,7 @@ def _run_playwright(test_file: str) -> dict:
         result = subprocess.run(
             command,
             cwd=TESTS_FOLDER,
+            env=environment,
             capture_output=True,
             text=True,
             timeout=TEST_TIMEOUT_SECONDS,
@@ -74,7 +82,7 @@ def _read_report(report: dict) -> RunResult:
     """Turn the report of Playwright into one of the three results."""
     if report["errors"]:  # the file cannot be read, e.g. a missing bracket
         message = _remove_colours(report["errors"][0]["message"])
-        return RunResult(Status.TEST_ERROR, _first_line(message))
+        return RunResult(Status.TEST_ERROR, _short_reason(message), message)
 
     test = report["suites"][0]["specs"][0]["tests"][0]
     if test["status"] == "expected":
@@ -93,12 +101,13 @@ def _remove_colours(text: str) -> str:
 
 def _classify(messages: list[str]) -> RunResult:
     """Decide whether a check failed or the test broke before it."""
-    message = _first_line(messages[-1])
-    if message.startswith(SETUP_ERRORS):
-        raise PlaywrightError(f"The test could not begin. {message}")
+    reason = _short_reason(messages[-1])
+    details = "\n".join(messages)
+    if reason.startswith(SETUP_ERRORS):
+        raise PlaywrightError(f"The test could not begin. {reason}")
     if any(_is_failed_check(text) for text in messages):
-        return RunResult(Status.CHECK_FAILED, message)
-    return RunResult(Status.TEST_ERROR, message)
+        return RunResult(Status.CHECK_FAILED, reason, details)
+    return RunResult(Status.TEST_ERROR, reason, details)
 
 
 def _is_failed_check(message: str) -> bool:
@@ -109,6 +118,10 @@ def _is_failed_check(message: str) -> bool:
     return False
 
 
-def _first_line(message: str) -> str:
-    """Return the first line of an error; the rest are details."""
-    return message.splitlines()[0]
+def _short_reason(message: str) -> str:
+    """Take the first line of an error and the element it is about."""
+    lines = message.splitlines()
+    for line in lines:
+        if line.startswith("Locator:"):
+            return f"{lines[0]}, {line}"
+    return lines[0]
