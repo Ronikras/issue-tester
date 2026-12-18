@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false        # one failed run does not stop the others
-      max-parallel: 20
+      max-parallel: 2         # the model allows only 20 requests a minute
       matrix:
         repeat: [1, 2, 3]
         target:               # issue and the version with the fix
