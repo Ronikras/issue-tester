@@ -1,14 +1,21 @@
 """The bug fix scenario: from an issue to a verdict, a comment and a label."""
 
 from issue_tester.analyst import analyse
-from issue_tester.config import RUNS_PER_VERSION
-from issue_tester.generator import GeneratorError, generate_test
-from issue_tester.github_client import Issue, post_comment, set_status_label
+from issue_tester.config import RUNS_PER_VERSION, TESTS_FOLDER
+from issue_tester.generator import GeneratedTest, GeneratorError, generate_test
+from issue_tester.github_client import (
+    GitHubError,
+    Issue,
+    open_pull_request,
+    post_comment,
+    set_status_label,
+)
 from issue_tester.llm_client import LlmError
 from issue_tester.playwright_runner import PlaywrightError, Status, run_test
 from issue_tester.reporter import (
     VersionResult,
     missing_info_comment,
+    pull_request_text,
     report_comment,
     stopped_comment,
 )
@@ -63,7 +70,26 @@ def _retest(issue: Issue, fixed_version: str, test_file: str) -> tuple[str, str]
             affected.append(result.statuses)
     verdict = decide(affected, fixed)
     print(f"Verdict: {verdict.value}")
-    return report_comment(verdict, results, plan, test, test_file), verdict.value
+
+    pull_request = ""
+    if test and verdict in (Verdict.FIX_VERIFIED, Verdict.PROBABLE_DEFECT):
+        pull_request = propose_test(issue, test, verdict)
+    text = report_comment(verdict, results, plan, test, test_file, pull_request)
+    return text, verdict.value
+
+
+def propose_test(issue: Issue, test: GeneratedTest, verdict: Verdict) -> str:
+    """Open a pull request with the test; a failure here does not stop the run."""
+    content = (TESTS_FOLDER / test.path).read_text(encoding="utf-8")
+    description = pull_request_text(issue.number, verdict)
+    try:
+        link = open_pull_request(issue, test.path, content, description)
+    except GitHubError as error:
+        problem = f"the pull request could not be opened: {error}"
+        print(problem)
+        return problem
+    print(f"Pull request: {link}")
+    return link
 
 
 def check_versions(

@@ -4,6 +4,7 @@ import os
 from dataclasses import dataclass
 
 from issue_tester.analyst import Plan
+from issue_tester.config import APP_REPOSITORY
 from issue_tester.generator import GeneratedTest
 from issue_tester.playwright_runner import Status
 from issue_tester.verdict import Verdict
@@ -76,6 +77,7 @@ def report_comment(
     plan: Plan | None,
     test: GeneratedTest | None,
     test_file: str,
+    pull_request: str,
 ) -> str:
     """Write the report of a finished retest."""
     lines = [f"## Automated retest: {TITLES[verdict]}", NOTE, ""]
@@ -83,8 +85,18 @@ def report_comment(
     lines += _results_table(results)
     if plan:
         lines += ["", *_plan(plan)]
+    if pull_request:
+        lines += ["", f"**Test proposed in:** {pull_request}"]
     lines += ["", f"Status label set: `{verdict.value}`", ""]
     lines += _details(test, test_file)
+    return "\n".join(lines)
+
+
+def pull_request_text(issue_number: int, verdict: Verdict) -> str:
+    """Describe the pull request with the new test."""
+    lines = [f"Regression test for {APP_REPOSITORY}#{issue_number}.", ""]
+    lines.append(f"Verdict of the retest: {TITLES[verdict]}.")
+    lines += ["", "Generated automatically. Review the test before merging it."]
     return "\n".join(lines)
 
 

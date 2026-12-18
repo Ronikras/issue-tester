@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-# Where the target application and its issues are on GitHub
+# Where the application and its issues are on GitHub
 APP_REPOSITORY = "Ronikras/demo-shop"
 
 # The labels that show the status of a retest; an issue has at most one of them
@@ -17,7 +17,7 @@ STATUS_LABELS = (
     "retest-inconclusive",
 )
 
-# Each version of the application is one branch of its repository for pilot case
+# Each version of the application is one branch of its repository
 BRANCHES = {
     "1.1": "bugs-a",
     "1.2": "bugs-b",
@@ -33,6 +33,10 @@ APP_URL = f"http://localhost:{APP_PORT}"
 APP_ENVIRONMENT = "ENABLE_TEST_RESET=1"
 START_TIMEOUT_SECONDS = 60
 RESET_PATH = "/api/test/reset"  # puts the data back before every test
+
+# Where the tests are on GitHub; new tests reach the main branch only by a pull request
+TESTS_REPOSITORY = "Ronikras/demo-shop-tests"
+TESTS_MAIN_BRANCH = "main"
 
 # Where the Playwright tests are: the folder next to this project
 TESTS_FOLDER = Path(__file__).parents[2] / "demo-shop-tests"

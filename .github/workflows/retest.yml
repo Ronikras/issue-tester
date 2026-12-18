@@ -58,4 +58,5 @@ jobs:
           TEST: ${{ inputs.test }}
           GITHUB_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          TESTS_TOKEN: ${{ secrets.TESTS_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
