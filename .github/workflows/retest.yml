@@ -60,3 +60,11 @@ jobs:
           APP_TOKEN: ${{ secrets.APP_TOKEN }}
           TESTS_TOKEN: ${{ secrets.TESTS_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+      # Keep the run record: the temporary machine is deleted after the run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-record-issue-${{ inputs.issue }}-${{ github.run_id }}
+          path: issue-tester/runs/
+          if-no-files-found: ignore

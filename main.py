@@ -3,6 +3,7 @@
 Retest an issue:              python main.py <issue> --fixed <version>
 Retest with a ready test:     python main.py <issue> --fixed <version> --test <file>
 See only the analyst's plan:  python main.py <issue> --analyse
+Evaluation, nothing written:  python main.py <issue> --fixed <version> --evaluation
 """
 
 import argparse
@@ -28,7 +29,8 @@ def main() -> int:
         if arguments.analyse:
             show_plan(issue)
         else:
-            run_bug_fix(issue, arguments.fixed, arguments.test or "")
+            test = arguments.test or ""
+            run_bug_fix(issue, arguments.fixed, test, arguments.evaluation)
     except GitHubError as error:
         print(f"Stopped: {error}")
         return 1
@@ -40,6 +42,9 @@ def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Retest a bug issue.")
     parser.add_argument("issue", type=int, help="number of the GitHub issue")
     parser.add_argument("--analyse", action="store_true", help="only show the plan")
+    parser.add_argument(
+        "--evaluation", action="store_true", help="do not stop, write nothing"
+    )
     parser.add_argument("--fixed", help="version with the fix, e.g. 1.2")
     parser.add_argument("--test", help="use this test instead of writing one")
     arguments = parser.parse_args()

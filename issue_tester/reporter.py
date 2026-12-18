@@ -78,6 +78,7 @@ def report_comment(
     test: GeneratedTest | None,
     test_file: str,
     pull_request: str,
+    evaluation: bool,
 ) -> str:
     """Write the report of a finished retest."""
     lines = [f"## Automated retest: {TITLES[verdict]}", NOTE, ""]
@@ -87,7 +88,11 @@ def report_comment(
         lines += ["", *_plan(plan)]
     if pull_request:
         lines += ["", f"**Test proposed in:** {pull_request}"]
-    lines += ["", f"Status label set: `{verdict.value}`", ""]
+    if evaluation:
+        label_line = f"Status label: `{verdict.value}` (not set in the evaluation mode)"
+    else:
+        label_line = f"Status label set: `{verdict.value}`"
+    lines += ["", label_line, ""]
     lines += _details(test, test_file)
     return "\n".join(lines)
 

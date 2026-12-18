@@ -1,6 +1,6 @@
 """The bug fix scenario: from an issue to a verdict, a comment and a label."""
 
-from issue_tester.analyst import analyse
+from issue_tester.analyst import Plan, analyse
 from issue_tester.config import RUNS_PER_VERSION, TESTS_FOLDER
 from issue_tester.generator import GeneratedTest, GeneratorError, generate_test
 from issue_tester.github_client import (
@@ -19,6 +19,7 @@ from issue_tester.reporter import (
     report_comment,
     stopped_comment,
 )
+from issue_tester.run_record import RunRecord
 from issue_tester.shop import ShopError, running_shop
 from issue_tester.verdict import Verdict, decide, is_reproduced
 
@@ -35,47 +36,108 @@ def find_problem(issue: Issue) -> str:
     return ""
 
 
-def run_bug_fix(issue: Issue, fixed_version: str, test_file: str) -> None:
-    """Retest one bug issue and tell the result in the issue."""
-    set_status_label(issue, "retest-running")
+def run_bug_fix(
+    issue: Issue, fixed_version: str, test_file: str, evaluation: bool
+) -> None:
+    """Retest one bug issue and always keep a run record.
+
+    In the evaluation mode, an incomplete issue does not stop the run,
+    and nothing is written to GitHub: the result is only in the run record.
+    """
+    mode = "evaluation" if evaluation else "normal"
+    record = RunRecord(issue.number, mode, fixed_version)
     try:
-        text, label = _retest(issue, fixed_version, test_file)
+        _run_and_report(issue, fixed_version, test_file, record)
+    finally:
+        print(f"Run record: {record.save()}")
+
+
+def _run_and_report(
+    issue: Issue, fixed_version: str, test_file: str, record: RunRecord
+) -> None:
+    """Retest the issue and tell the result in it (not in the evaluation mode)."""
+    evaluation = record.mode == "evaluation"
+    if not evaluation:
+        set_status_label(issue, "retest-running")
+
+    text, label = _retest_or_stop(issue, fixed_version, test_file, record)
+    record.verdict = label
+    record.report = text
+
+    if not evaluation:
+        post_comment(issue.number, text)
+        set_status_label(issue, label)
+        print(f"Comment written, label set: {label}")
+
+
+def _retest_or_stop(
+    issue: Issue, fixed_version: str, test_file: str, record: RunRecord
+) -> tuple[str, str]:
+    """Do the retest; if it breaks, say so instead of stopping the program."""
+    try:
+        return _retest(issue, fixed_version, test_file, record)
     except RUN_ERRORS as error:
         print(f"Stopped: {error}")
-        text = stopped_comment(str(error))
-        label = Verdict.INCONCLUSIVE.value
-    post_comment(issue.number, text)
-    set_status_label(issue, label)
-    print(f"Comment written, label set: {label}")
+        record.error = str(error)
+        return stopped_comment(str(error)), Verdict.INCONCLUSIVE.value
 
 
-def _retest(issue: Issue, fixed_version: str, test_file: str) -> tuple[str, str]:
-    """Do the steps of the scenario; return the comment and the label."""
-    plan, test = None, None
-    if not test_file:
-        plan = analyse(issue)
-        print(plan.as_text())
-        if plan.missing:
-            print(f"Missing: {', '.join(plan.missing)}")
+def _retest(
+    issue: Issue, fixed_version: str, test_file: str, record: RunRecord
+) -> tuple[str, str]:
+    """Get a test and check it on the versions; return the comment and the label."""
+    if test_file:  # a ready test was given, so no AI is needed
+        return _check_test(issue, fixed_version, test_file, None, None, record)
+
+    plan = analyse(issue)
+    record.add_plan(plan)
+    print(plan.as_text())
+    if plan.missing:
+        print(f"Missing: {', '.join(plan.missing)}")
+        if record.mode == "normal":
             return missing_info_comment(plan.missing), "needs-info"
-        test = generate_test(issue, plan, fixed_version)
-        test_file = test.path
 
+    test = generate_test(issue, plan, fixed_version)
+    record.add_test(test)
+    return _check_test(issue, fixed_version, test.path, plan, test, record)
+
+
+def _check_test(
+    issue: Issue,
+    fixed_version: str,
+    test_file: str,
+    plan: Plan | None,
+    test: GeneratedTest | None,
+    record: RunRecord,
+) -> tuple[str, str]:
+    """Run the test on the versions, decide and offer the test in a pull request."""
     results = check_versions(issue.affected_versions, fixed_version, test_file)
-    affected, fixed = [], []
+    record.add_results(results)
+    verdict = decide_verdict(results)
+    print(f"Verdict: {verdict.value}")
+
+    pull_request = ""
+    caught = verdict in (Verdict.FIX_VERIFIED, Verdict.PROBABLE_DEFECT)
+    if test and caught and record.mode == "normal":
+        pull_request = propose_test(issue, test, verdict)
+        record.pull_request = pull_request
+    evaluation = record.mode == "evaluation"
+    text = report_comment(
+        verdict, results, plan, test, test_file, pull_request, evaluation
+    )
+    return text, verdict.value
+
+
+def decide_verdict(results: list[VersionResult]) -> Verdict:
+    """Split the results into affected and fixed versions and apply the rules."""
+    affected = []
+    fixed = []
     for result in results:
         if result.is_fixed:
             fixed = result.statuses
         else:
             affected.append(result.statuses)
-    verdict = decide(affected, fixed)
-    print(f"Verdict: {verdict.value}")
-
-    pull_request = ""
-    if test and verdict in (Verdict.FIX_VERIFIED, Verdict.PROBABLE_DEFECT):
-        pull_request = propose_test(issue, test, verdict)
-    text = report_comment(verdict, results, plan, test, test_file, pull_request)
-    return text, verdict.value
+    return decide(affected, fixed)
 
 
 def propose_test(issue: Issue, test: GeneratedTest, verdict: Verdict) -> str:
