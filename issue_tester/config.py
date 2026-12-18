@@ -5,6 +5,18 @@ from pathlib import Path
 # Where the target application and its issues are on GitHub
 APP_REPOSITORY = "Ronikras/demo-shop"
 
+# The labels that show the status of a retest; an issue has at most one of them
+STATUS_LABELS = (
+    "retest-running",
+    "needs-info",
+    "fix-verified",
+    "probable-defect",
+    "bug-not-reproduced",
+    "partially-reproduced",
+    "flaky",
+    "retest-inconclusive",
+)
+
 # Each version of the application is one branch of its repository for pilot case
 BRANCHES = {
     "1.1": "bugs-a",
@@ -38,4 +50,4 @@ MAX_COST = 0.10  # in US dollars
 MAX_REPAIRS = 3
 
 # Names of the keys that only our program may see
-SECRETS = ("OPENROUTER_API_KEY", "GITHUB_TOKEN")
+SECRETS = ("OPENROUTER_API_KEY", "GITHUB_TOKEN", "APP_TOKEN", "TESTS_TOKEN")

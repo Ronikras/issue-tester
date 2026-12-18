@@ -2,6 +2,7 @@
 
 import json
 import textwrap
+from dataclasses import dataclass
 
 from playwright.sync_api import Page
 
@@ -115,6 +116,18 @@ test(<TITLE>, async ({ page }) => {
 """
 
 
+@dataclass
+class GeneratedTest:
+    """The test the agent wrote, and what writing it cost."""
+
+    path: str
+    code: str
+    actions: int
+    repairs: int
+    tokens: int
+    cost: float
+
+
 class GeneratorError(Exception):
     """The agent did not finish the test."""
 
@@ -211,8 +224,8 @@ def _read_arguments(call: dict) -> dict:
         raise GeneratorError("The agent used a tool in a wrong way.") from error
 
 
-def generate_test(issue: Issue, plan: Plan, version: str) -> str:
-    """Write a test that works on this version of the shop; return its path."""
+def generate_test(issue: Issue, plan: Plan, version: str) -> GeneratedTest:
+    """Write a test that works on this version of the shop."""
     print(f"The agent is using shop {version}:")
     with running_shop(version), open_browser() as page:
         agent = GeneratorAgent(page)
@@ -222,7 +235,14 @@ def generate_test(issue: Issue, plan: Plan, version: str) -> str:
         f"Actions: {agent.actions}, repairs: {agent.repairs}, "
         f"tokens: {agent.tokens}, cost: ${agent.cost:.5f}"
     )
-    return save_test(issue, code)
+    return GeneratedTest(
+        path=save_test(issue, code),
+        code=code,
+        actions=agent.actions,
+        repairs=agent.repairs,
+        tokens=agent.tokens,
+        cost=agent.cost,
+    )
 
 
 def repair_until_works(agent: GeneratorAgent, issue: Issue, code: str) -> str:

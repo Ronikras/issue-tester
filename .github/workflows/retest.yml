@@ -10,8 +10,8 @@ on:
         description: Version with the fix, e.g. 1.2
         required: true
       test:
-        description: Test file, e.g. tests/a.spec.ts
-        required: true
+        description: Ready test file (leave empty to let the agent write one)
+        required: false
 
 permissions:
   contents: read              # read only
@@ -35,6 +35,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
         working-directory: issue-tester
+      - run: python -m playwright install --with-deps chromium   # browser of the agent
+        working-directory: issue-tester
 
       # Prepare Playwright and its browser
       - run: npm ci
@@ -43,10 +45,17 @@ jobs:
         working-directory: demo-shop-tests
 
       # Start our program
-      - run: python main.py "$ISSUE" --fixed "$FIXED" --test "$TEST"
+      - run: |
+          if [ -n "$TEST" ]; then
+            python main.py "$ISSUE" --fixed "$FIXED" --test "$TEST"
+          else
+            python main.py "$ISSUE" --fixed "$FIXED"
+          fi
         working-directory: issue-tester
         env:
           ISSUE: ${{ inputs.issue }}
           FIXED: ${{ inputs.fixed }}
           TEST: ${{ inputs.test }}
           GITHUB_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

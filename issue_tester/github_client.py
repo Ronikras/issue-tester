@@ -1,18 +1,22 @@
-"""Communication with GitHub. No other file talks to the GitHub API."""
+"""Communication with GitHub. No other file talks to the GitHub API.
+
+The system may only read an issue, write a comment and add or remove a label.
+Nothing else is written here, so the system cannot close an issue or change code.
+"""
 
 import os
 from dataclasses import dataclass
 
 import requests
 
-from issue_tester.config import APP_REPOSITORY
+from issue_tester.config import APP_REPOSITORY, STATUS_LABELS
 
 API_URL = "https://api.github.com"
 VERSIONS_HEADING = "### Affected versions"  # comes from the issue form
 
 
 class GitHubError(Exception):
-    """GitHub did not return the issue we asked for."""
+    """GitHub did not do what we asked for."""
 
 
 @dataclass
@@ -30,7 +34,7 @@ def get_issue(number: int) -> Issue:
     """Download one issue of the target application."""
     url = f"{API_URL}/repos/{APP_REPOSITORY}/issues/{number}"
     try:
-        response = requests.get(url, headers=_headers(), timeout=30)
+        response = requests.get(url, headers=_headers("GITHUB_TOKEN"), timeout=30)
     except requests.RequestException as error:
         raise GitHubError("Cannot connect to GitHub.") from error
 
@@ -65,10 +69,45 @@ def _read_affected_versions(body: str) -> list[str]:
     return [version.strip() for version in section.split(",")]
 
 
-def _headers() -> dict[str, str]:
-    """Build the request headers; the token is optional for reading."""
+def post_comment(number: int, text: str) -> None:
+    """Write a comment in the issue."""
+    _write("POST", f"{number}/comments", {"body": text})
+
+
+def set_status_label(issue: Issue, label: str) -> None:
+    """Replace the status label of the issue; other labels stay."""
+    for old in issue.labels:
+        if old in STATUS_LABELS and old != label:
+            _write("DELETE", f"{issue.number}/labels/{old}")
+    if label not in issue.labels:
+        _write("POST", f"{issue.number}/labels", {"labels": [label]})
+
+    # keep our copy of the labels the same as on GitHub
+    new_labels = []
+    for old in issue.labels:
+        if old not in STATUS_LABELS:  # "bug" and other labels stay
+            new_labels.append(old)
+    new_labels.append(label)
+    issue.labels = new_labels
+
+
+def _write(method: str, path: str, data: dict | None = None) -> None:
+    """Send one change of an issue to GitHub."""
+    url = f"{API_URL}/repos/{APP_REPOSITORY}/issues/{path}"
+    try:
+        response = requests.request(
+            method, url, headers=_headers("APP_TOKEN"), json=data, timeout=30
+        )
+    except requests.RequestException as error:
+        raise GitHubError("Cannot connect to GitHub.") from error
+    if not response.ok:
+        raise GitHubError(f"GitHub refused {method} {path}: {response.status_code}.")
+
+
+def _headers(token_name: str) -> dict[str, str]:
+    """Build the request headers with the token of this name, if there is one."""
     headers = {"Accept": "application/vnd.github+json"}
-    token = os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get(token_name)
     if token:
         headers["Authorization"] = f"Bearer {token}"
     return headers
